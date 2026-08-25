@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Button,
   Table,
@@ -23,6 +23,41 @@ import { useNavigate } from 'react-router-dom';
 import { projectAPI, rubbingAPI } from '../services/api';
 import { Project, Rubbing } from '../types';
 
+const RubbingCover: React.FC<{ imageUrl?: string; name: string }> = ({ imageUrl, name }) => {
+  const [imgError, setImgError] = useState(false);
+
+  if (!imageUrl || imgError) {
+    return (
+      <div
+        style={{
+          height: 150,
+          background: '#f0f0f0',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <FileImageOutlined style={{ fontSize: 48, color: '#999' }} />
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={imageUrl}
+      alt={name}
+      onError={() => setImgError(true)}
+      style={{
+        height: 150,
+        width: '100%',
+        objectFit: 'cover',
+        display: 'block',
+        background: '#f0f0f0',
+      }}
+    />
+  );
+};
+
 const Projects: React.FC = () => {
   const [projects, setProjects] = useState<Project[]>([]);
   const [rubbings, setRubbings] = useState<Rubbing[]>([]);
@@ -34,6 +69,7 @@ const Projects: React.FC = () => {
   const [form] = Form.useForm();
   const [rubbingForm] = Form.useForm();
   const navigate = useNavigate();
+  const rubbingsRequestRef = useRef(0);
 
   useEffect(() => {
     fetchProjects();
@@ -42,6 +78,9 @@ const Projects: React.FC = () => {
   useEffect(() => {
     if (selectedProject) {
       fetchRubbings(selectedProject.id);
+    } else {
+      rubbingsRequestRef.current += 1;
+      setRubbings([]);
     }
   }, [selectedProject]);
 
@@ -58,11 +97,16 @@ const Projects: React.FC = () => {
   };
 
   const fetchRubbings = async (projectId: number) => {
+    const requestId = ++rubbingsRequestRef.current;
+    setRubbings([]);
     try {
       const response = await rubbingAPI.getAll(projectId);
+      if (requestId !== rubbingsRequestRef.current) return;
       setRubbings(response.data);
     } catch (error) {
-      message.error('获取拓片列表失败');
+      if (requestId === rubbingsRequestRef.current) {
+        message.error('获取拓片列表失败');
+      }
     }
   };
 
@@ -123,8 +167,8 @@ const Projects: React.FC = () => {
       message.success('拓片添加成功');
       setIsRubbingModalOpen(false);
       fetchRubbings(selectedProject.id);
-    } catch (error) {
-      message.error('添加失败');
+    } catch (error: any) {
+      message.error(error?.response?.data?.message || '添加失败');
     } finally {
       setLoading(false);
     }
@@ -197,6 +241,7 @@ const Projects: React.FC = () => {
         dataSource={projects}
         rowKey="id"
         loading={loading}
+        scroll={{ x: 'max-content' }}
         onRow={(record) => ({
           onClick: () => setSelectedProject(record),
           style: { cursor: 'pointer' },
@@ -225,19 +270,7 @@ const Projects: React.FC = () => {
               <List.Item>
                 <Card
                   hoverable
-                  cover={
-                    <div
-                      style={{
-                        height: 150,
-                        background: '#f0f0f0',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <FileImageOutlined style={{ fontSize: 48, color: '#999' }} />
-                    </div>
-                  }
+                  cover={<RubbingCover imageUrl={rubbing.image_url} name={rubbing.name} />}
                   onClick={() => navigate(`/rubbing/${rubbing.id}`)}
                 >
                   <Card.Meta
@@ -299,9 +332,25 @@ const Projects: React.FC = () => {
           <Form.Item
             name="image_url"
             label="图片URL"
-            rules={[{ required: true, message: '请输入图片URL' }]}
+            rules={[
+              { required: true, message: '请输入图片URL' },
+              {
+                validator: (_, value) => {
+                  if (!value) return Promise.resolve();
+                  try {
+                    const url = new URL(value);
+                    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+                      return Promise.reject(new Error('图片URL必须以 http:// 或 https:// 开头'));
+                    }
+                    return Promise.resolve();
+                  } catch {
+                    return Promise.reject(new Error('请输入有效的图片URL'));
+                  }
+                },
+              },
+            ]}
           >
-            <Input placeholder="请输入拓片图片URL" />
+            <Input placeholder="请输入拓片图片URL，如 https://example.com/rubbing.jpg" />
           </Form.Item>
           <Form.Item>
             <Button type="primary" htmlType="submit" block loading={loading}>
