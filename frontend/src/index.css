@@ -1,0 +1,66 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    'Noto Sans', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
+    'Noto Color Emoji';
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+#root {
+  width: 100%;
+  height: 100vh;
+}
+
+.rubbing-image-container {
+  position: relative;
+  display: inline-block;
+  border: 1px solid #d9d9d9;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.character-box {
+  position: absolute;
+  border: 2px solid #1890ff;
+  background: rgba(24, 144, 255, 0.1);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.character-box:hover {
+  background: rgba(24, 144, 255, 0.2);
+  border-color: #40a9ff;
+}
+
+.character-box.selected {
+  border-color: #52c41a;
+  background: rgba(82, 196, 26, 0.2);
+}
+
+.character-box.status-confirmed {
+  border-color: #52c41a;
+  background: rgba(82, 196, 26, 0.1);
+}
+
+.character-box.status-doubtful {
+  border-color: #faad14;
+  background: rgba(250, 173, 20, 0.1);
+}
+
+.character-box.status-pending {
+  border-color: #1890ff;
+  background: rgba(24, 144, 255, 0.1);
+}
+
+.drawing-box {
+  position: absolute;
+  border: 2px dashed #ff4d4f;
+  background: rgba(255, 77, 79, 0.1);
+  pointer-events: none;
+}
