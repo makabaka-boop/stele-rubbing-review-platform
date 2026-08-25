@@ -31,18 +31,28 @@ const Dashboard: React.FC = () => {
 
   const getReviewTrendOption = () => {
     if (!stats) return {};
+    const dates: string[] = [];
+    const counts: number[] = [];
+    const trendMap = new Map(stats.review_trend.map((item) => [item.date, item.count]));
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      const dateStr = d.toISOString().split('T')[0];
+      dates.push(dateStr);
+      counts.push(trendMap.get(dateStr) || 0);
+    }
     return {
       tooltip: { trigger: 'axis' },
       xAxis: {
         type: 'category',
-        data: stats.review_trend.map((item) => item.date),
+        data: dates,
       },
       yAxis: { type: 'value' },
       series: [
         {
           name: '审校数量',
           type: 'line',
-          data: stats.review_trend.map((item) => item.count),
+          data: counts,
           smooth: true,
           areaStyle: { opacity: 0.3 },
         },
@@ -156,7 +166,7 @@ const Dashboard: React.FC = () => {
                     description={
                       <div>
                         <div style={{ marginBottom: 8 }}>
-                          完成进度: {project.total_characters || 0} 个字符
+                          完成进度: {project.completion_rate || 0}%（{project.confirmed_characters || 0}/{project.total_characters || 0}）
                         </div>
                         <Progress
                           percent={project.completion_rate || 0}
