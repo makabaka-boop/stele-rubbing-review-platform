@@ -40,9 +40,16 @@ const Projects: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (selectedProject) {
-      fetchRubbings(selectedProject.id);
+    if (!selectedProject) {
+      setRubbings([]);
+      return;
     }
+    let cancelled = false;
+    const projectId = selectedProject.id;
+    fetchRubbings(projectId, () => cancelled);
+    return () => {
+      cancelled = true;
+    };
   }, [selectedProject]);
 
   const fetchProjects = async () => {
@@ -57,11 +64,14 @@ const Projects: React.FC = () => {
     }
   };
 
-  const fetchRubbings = async (projectId: number) => {
+  const fetchRubbings = async (projectId: number, isCancelled?: () => boolean) => {
     try {
       const response = await rubbingAPI.getAll(projectId);
+      // 防止快速切换项目时旧请求覆盖新项目数据
+      if (isCancelled?.()) return;
       setRubbings(response.data);
     } catch (error) {
+      if (isCancelled?.()) return;
       message.error('获取拓片列表失败');
     }
   };
@@ -197,6 +207,7 @@ const Projects: React.FC = () => {
         dataSource={projects}
         rowKey="id"
         loading={loading}
+        scroll={{ x: 'max-content' }}
         onRow={(record) => ({
           onClick: () => setSelectedProject(record),
           style: { cursor: 'pointer' },
@@ -233,9 +244,34 @@ const Projects: React.FC = () => {
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
+                        overflow: 'hidden',
                       }}
                     >
-                      <FileImageOutlined style={{ fontSize: 48, color: '#999' }} />
+                      {rubbing.image_url ? (
+                        <img
+                          src={rubbing.image_url}
+                          alt={rubbing.name}
+                          style={{
+                            width: '100%',
+                            height: '100%',
+                            objectFit: 'cover',
+                          }}
+                          onError={(e) => {
+                            // 图片加载失败时回退到默认图标
+                            const img = e.currentTarget;
+                            img.style.display = 'none';
+                            const fallback = img.nextElementSibling as HTMLElement | null;
+                            if (fallback) fallback.style.display = 'block';
+                          }}
+                        />
+                      ) : null}
+                      <FileImageOutlined
+                        style={{
+                          fontSize: 48,
+                          color: '#999',
+                          display: rubbing.image_url ? 'none' : 'block',
+                        }}
+                      />
                     </div>
                   }
                   onClick={() => navigate(`/rubbing/${rubbing.id}`)}
@@ -299,7 +335,18 @@ const Projects: React.FC = () => {
           <Form.Item
             name="image_url"
             label="图片URL"
-            rules={[{ required: true, message: '请输入图片URL' }]}
+            rules={[
+              { required: true, message: '请输入图片URL' },
+              {
+                type: 'url',
+                message: '请输入有效的图片URL（以 http:// 或 https:// 开头）',
+              },
+              {
+                pattern: /^https?:\/\/.+\.(jpe?g|png|gif|webp|bmp|svg)(\?.*)?$/i,
+                message: '图片URL需以常见图片格式结尾（jpg、png、gif、webp 等）',
+              },
+            ]}
+            validateTrigger={['onChange', 'onBlur']}
           >
             <Input placeholder="请输入拓片图片URL" />
           </Form.Item>

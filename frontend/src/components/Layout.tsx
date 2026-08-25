@@ -7,6 +7,8 @@ import {
   FileImageOutlined,
   UserOutlined,
   LogoutOutlined,
+  MenuFoldOutlined,
+  MenuUnfoldOutlined,
 } from '@ant-design/icons';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -16,6 +18,7 @@ const LayoutComponent: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, logout } = useAuth();
+  const [collapsed, setCollapsed] = React.useState(false);
 
   const menuItems = [
     {
@@ -43,7 +46,17 @@ const LayoutComponent: React.FC = () => {
 
   return (
     <Layout style={{ height: '100vh' }}>
-      <Sider theme="dark" width={200}>
+      <Sider
+        theme="dark"
+        width={200}
+        breakpoint="lg"
+        collapsedWidth={0}
+        collapsible
+        collapsed={collapsed}
+        trigger={null}
+        onBreakpoint={(broken) => setCollapsed(broken)}
+        style={{ zIndex: 100 }}
+      >
         <div
           style={{
             height: 64,
@@ -54,6 +67,8 @@ const LayoutComponent: React.FC = () => {
             fontSize: 18,
             fontWeight: 'bold',
             background: 'rgba(255,255,255,0.1)',
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
           }}
         >
           <FileImageOutlined style={{ marginRight: 8 }} />
@@ -71,15 +86,30 @@ const LayoutComponent: React.FC = () => {
         <Header
           style={{
             background: 'white',
-            padding: '0 24px',
+            padding: '0 16px',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
             boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
           }}
         >
-          <div style={{ fontSize: 16, fontWeight: 500 }}>
-            拓片标签协作与疑难字审校平台
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+            <Button
+              type="text"
+              icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+              onClick={() => setCollapsed(!collapsed)}
+            />
+            <div
+              style={{
+                fontSize: 16,
+                fontWeight: 500,
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
+              拓片标签协作与疑难字审校平台
+            </div>
           </div>
           <Dropdown menu={{ items: userMenuItems }}>
             <Button type="text" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -90,8 +120,8 @@ const LayoutComponent: React.FC = () => {
         </Header>
         <Content
           style={{
-            margin: '24px',
-            padding: 24,
+            margin: '16px',
+            padding: 16,
             background: 'white',
             borderRadius: 8,
             overflow: 'auto',

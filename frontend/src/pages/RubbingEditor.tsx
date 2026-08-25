@@ -61,8 +61,28 @@ const RubbingEditor: React.FC = () => {
     if (selectedCharacter) {
       fetchReviews(selectedCharacter.id);
       fetchVersions(selectedCharacter.id);
+    } else {
+      setReviews([]);
+      setVersions([]);
     }
-  }, [selectedCharacter]);
+  }, [selectedCharacter?.id]);
+
+  // 切换字符时清空未提交的审校意见草稿，避免误写入其他字符
+  useEffect(() => {
+    setNewComment('');
+  }, [selectedCharacter?.id]);
+
+  // 当选中字符被筛选条件隐藏时，清空右侧详情，避免对不可见字符继续操作
+  useEffect(() => {
+    if (!selectedCharacter) return;
+    const statusMatch = !filterStatus || selectedCharacter.status === filterStatus;
+    const tagMatch =
+      filterTagIds.length === 0 ||
+      filterTagIds.every((tagId) => selectedCharacter.tags?.some((t) => t.id === tagId));
+    if (!statusMatch || !tagMatch) {
+      setSelectedCharacter(null);
+    }
+  }, [filterStatus, filterTagIds, selectedCharacter]);
 
   const fetchRubbing = async () => {
     try {
@@ -77,8 +97,14 @@ const RubbingEditor: React.FC = () => {
     try {
       const response = await characterAPI.getAll(rubbingId);
       setCharacters(response.data);
+      // 同步当前选中字符，保证右侧详情（状态、标签等）与最新数据一致
+      setSelectedCharacter((prev) =>
+        prev ? response.data.find((c) => c.id === prev.id) || null : null
+      );
+      return response.data;
     } catch (error) {
       message.error('获取字符列表失败');
+      return [];
     }
   };
 
@@ -149,8 +175,10 @@ const RubbingEditor: React.FC = () => {
           status: 'pending',
         });
         message.success('字符区域已添加');
-        fetchCharacters();
-        setSelectedCharacter(response.data);
+        const list = await fetchCharacters();
+        // 从刷新后的列表中选中新建字符，确保带有 tags 等完整字段
+        const created = list.find((c) => c.id === response.data.id) || response.data;
+        setSelectedCharacter(created);
       } catch (error) {
         message.error('添加字符区域失败');
       }
@@ -265,8 +293,8 @@ const RubbingEditor: React.FC = () => {
   ];
 
   return (
-    <div style={{ height: 'calc(100vh - 140px)', display: 'flex', gap: 16 }}>
-      <div style={{ flex: 1, overflow: 'auto' }}>
+    <div className="rubbing-editor-layout">
+      <div className="rubbing-editor-main">
         <Card
           title={
             <div>
@@ -372,6 +400,10 @@ const RubbingEditor: React.FC = () => {
                   e.stopPropagation();
                   setSelectedCharacter(char);
                 }}
+                onMouseDown={(e) => {
+                  // 阻止在已有字符框上按下时触发新框绘制
+                  e.stopPropagation();
+                }}
               >
                 <span
                   style={{
@@ -409,7 +441,7 @@ const RubbingEditor: React.FC = () => {
         </Card>
       </div>
 
-      <div style={{ width: 400, overflow: 'auto' }}>
+      <div className="rubbing-editor-side">
         <Card title="字符详情" size="small">
           {selectedCharacter ? (
             <div>

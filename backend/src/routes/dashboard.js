@@ -45,7 +45,19 @@ router.get('/', (req, res) => {
         if (err) {
           return res.status(500).json({ message: '服务器错误' });
         }
-        stats.review_trend = reviewTrend;
+        // 补全近 7 天完整日期范围，无数据的日期计数为 0，保证趋势图日期连续
+        const countByDate = {};
+        (reviewTrend || []).forEach((item) => {
+          countByDate[item.date] = item.count;
+        });
+        const fullTrend = [];
+        for (let i = 6; i >= 0; i--) {
+          const d = new Date();
+          d.setDate(d.getDate() - i);
+          const dateStr = d.toISOString().slice(0, 10);
+          fullTrend.push({ date: dateStr, count: countByDate[dateStr] || 0 });
+        }
+        stats.review_trend = fullTrend;
 
         db.all(`
           SELECT t.name, t.color, COUNT(ct.character_id) as count

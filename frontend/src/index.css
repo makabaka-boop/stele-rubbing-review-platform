@@ -64,3 +64,50 @@ body {
   background: rgba(255, 77, 79, 0.1);
   pointer-events: none;
 }
+
+/* 拓片编辑器响应式布局 */
+.rubbing-editor-layout {
+  height: calc(100vh - 140px);
+  display: flex;
+  gap: 16px;
+}
+
+.rubbing-editor-main {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+}
+
+.rubbing-editor-side {
+  width: 400px;
+  flex-shrink: 0;
+  overflow: auto;
+}
+
+/* 窄屏 / 移动端：改为纵向堆叠，侧栏与主区域自适应宽度 */
+@media (max-width: 992px) {
+  .rubbing-editor-layout {
+    flex-direction: column;
+    height: auto;
+  }
+
+  .rubbing-editor-side {
+    width: 100%;
+  }
+}
+
+/* 让 Card 头部的筛选工具条在窄屏可换行，避免超出视口被截断 */
+@media (max-width: 768px) {
+  .ant-card-head-wrapper {
+    flex-wrap: wrap;
+  }
+
+  .ant-card-extra {
+    margin-left: 0 !important;
+    white-space: normal;
+  }
+
+  .ant-table {
+    overflow-x: auto;
+  }
+}
