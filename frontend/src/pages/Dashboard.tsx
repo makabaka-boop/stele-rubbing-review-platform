@@ -32,12 +32,21 @@ const Dashboard: React.FC = () => {
   const getReviewTrendOption = () => {
     if (!stats) return {};
     return {
-      tooltip: { trigger: 'axis' },
+      tooltip: {
+        trigger: 'axis',
+        formatter: (params: any) => {
+          const item = Array.isArray(params) ? params[0] : params;
+          return `${item.axisValue}<br/>${item.marker}${item.seriesName}: ${item.value}`;
+        },
+      },
       xAxis: {
         type: 'category',
         data: stats.review_trend.map((item) => item.date),
+        axisLabel: {
+          formatter: (value: string) => value.slice(5).replace('-', '/'),
+        },
       },
-      yAxis: { type: 'value' },
+      yAxis: { type: 'value', minInterval: 1 },
       series: [
         {
           name: '审校数量',
@@ -156,7 +165,8 @@ const Dashboard: React.FC = () => {
                     description={
                       <div>
                         <div style={{ marginBottom: 8 }}>
-                          完成进度: {project.total_characters || 0} 个字符
+                          完成进度: {project.completion_rate || 0}%（已确认{' '}
+                          {project.confirmed_characters || 0}/{project.total_characters || 0} 字符）
                         </div>
                         <Progress
                           percent={project.completion_rate || 0}

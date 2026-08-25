@@ -43,7 +43,7 @@ const LayoutComponent: React.FC = () => {
 
   return (
     <Layout style={{ height: '100vh' }}>
-      <Sider theme="dark" width={200}>
+      <Sider theme="dark" width={200} breakpoint="lg" collapsedWidth={0}>
         <div
           style={{
             height: 64,
@@ -78,7 +78,7 @@ const LayoutComponent: React.FC = () => {
             boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
           }}
         >
-          <div style={{ fontSize: 16, fontWeight: 500 }}>
+          <div className="app-header-title" style={{ fontSize: 16, fontWeight: 500 }}>
             拓片标签协作与疑难字审校平台
           </div>
           <Dropdown menu={{ items: userMenuItems }}>

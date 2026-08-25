@@ -45,9 +45,35 @@ router.get('/', (req, res) => {
   });
 });
 
+const isValidImageUrl = (imageUrl) => {
+  if (!imageUrl || typeof imageUrl !== 'string' || !imageUrl.trim()) {
+    return { valid: false, message: '图片URL不能为空' };
+  }
+  try {
+    const parsed = new URL(imageUrl.trim());
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return { valid: false, message: '图片URL必须以 http:// 或 https:// 开头' };
+    }
+    return { valid: true };
+  } catch (e) {
+    return { valid: false, message: '图片URL格式不正确' };
+  }
+};
+
 router.post('/', (req, res) => {
   const { project_id, name, image_url } = req.body;
   const userId = req.user.id;
+
+  if (!project_id) {
+    return res.status(400).json({ message: '缺少所属项目' });
+  }
+  if (!name || !name.trim()) {
+    return res.status(400).json({ message: '拓片名称不能为空' });
+  }
+  const urlCheck = isValidImageUrl(image_url);
+  if (!urlCheck.valid) {
+    return res.status(400).json({ message: urlCheck.message });
+  }
 
   db.run(
     'INSERT INTO rubbings (project_id, name, image_url, created_by) VALUES (?, ?, ?, ?)',
@@ -84,6 +110,13 @@ router.get('/:id', (req, res) => {
 router.put('/:id', (req, res) => {
   const { id } = req.params;
   const { name, image_url, status } = req.body;
+
+  if (image_url !== undefined) {
+    const urlCheck = isValidImageUrl(image_url);
+    if (!urlCheck.valid) {
+      return res.status(400).json({ message: urlCheck.message });
+    }
+  }
 
   db.run(
     'UPDATE rubbings SET name = ?, image_url = ?, status = ? WHERE id = ?',

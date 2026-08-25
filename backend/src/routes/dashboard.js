@@ -38,14 +38,26 @@ router.get('/', (req, res) => {
           DATE(created_at) as date,
           COUNT(*) as count
         FROM reviews
-        WHERE created_at >= DATE('now', '-7 days')
+        WHERE created_at >= DATE('now', '-6 days')
         GROUP BY DATE(created_at)
         ORDER BY date
       `, (err, reviewTrend) => {
         if (err) {
           return res.status(500).json({ message: '服务器错误' });
         }
-        stats.review_trend = reviewTrend;
+
+        const trendMap = {};
+        reviewTrend.forEach((item) => {
+          trendMap[item.date] = item.count;
+        });
+        const fullTrend = [];
+        for (let i = 6; i >= 0; i--) {
+          const d = new Date();
+          d.setUTCDate(d.getUTCDate() - i);
+          const dateStr = d.toISOString().slice(0, 10);
+          fullTrend.push({ date: dateStr, count: trendMap[dateStr] || 0 });
+        }
+        stats.review_trend = fullTrend;
 
         db.all(`
           SELECT t.name, t.color, COUNT(ct.character_id) as count
