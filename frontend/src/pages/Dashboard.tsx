@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Row, Col, Card, Statistic, Progress, List, Tag, Spin } from 'antd';
 import {
   FileTextOutlined,
@@ -9,6 +9,24 @@ import {
 import ReactECharts from 'echarts-for-react';
 import { dashboardAPI } from '../services/api';
 import { DashboardStats } from '../types';
+
+const formatDate = (date: Date): string => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+const getLast7Days = (): string[] => {
+  const dates: string[] = [];
+  const today = new Date();
+  for (let i = 6; i >= 0; i--) {
+    const date = new Date(today);
+    date.setDate(today.getDate() - i);
+    dates.push(formatDate(date));
+  }
+  return dates;
+};
 
 const Dashboard: React.FC = () => {
   const [stats, setStats] = useState<DashboardStats | null>(null);
@@ -29,20 +47,36 @@ const Dashboard: React.FC = () => {
     }
   };
 
+  const fullTrend = useMemo(() => {
+    if (!stats) return [];
+    const last7Days = getLast7Days();
+    const trendMap = new Map(stats.review_trend.map((item) => [item.date, item.count]));
+    return last7Days.map((date) => ({
+      date,
+      count: trendMap.get(date) || 0,
+    }));
+  }, [stats]);
+
   const getReviewTrendOption = () => {
-    if (!stats) return {};
     return {
       tooltip: { trigger: 'axis' },
       xAxis: {
         type: 'category',
-        data: stats.review_trend.map((item) => item.date),
+        data: fullTrend.map((item) => item.date),
+        axisLabel: {
+          rotate: 30,
+          fontSize: 11,
+        },
       },
-      yAxis: { type: 'value' },
+      yAxis: {
+        type: 'value',
+        minInterval: 1,
+      },
       series: [
         {
           name: '审校数量',
           type: 'line',
-          data: stats.review_trend.map((item) => item.count),
+          data: fullTrend.map((item) => item.count),
           smooth: true,
           areaStyle: { opacity: 0.3 },
         },
@@ -149,29 +183,34 @@ const Dashboard: React.FC = () => {
           <Card title="最近项目">
             <List
               dataSource={stats.recent_projects}
-              renderItem={(project) => (
-                <List.Item>
-                  <List.Item.Meta
-                    title={project.name}
-                    description={
-                      <div>
-                        <div style={{ marginBottom: 8 }}>
-                          完成进度: {project.total_characters || 0} 个字符
+              renderItem={(project) => {
+                const completionRate = project.completion_rate || 0;
+                const totalChars = project.total_characters || 0;
+                const confirmedChars = project.confirmed_characters || 0;
+                return (
+                  <List.Item>
+                    <List.Item.Meta
+                      title={project.name}
+                      description={
+                        <div>
+                          <div style={{ marginBottom: 8 }}>
+                            完成进度: {completionRate}%（{confirmedChars}/{totalChars} 个字符）
+                          </div>
+                          <Progress
+                            percent={completionRate}
+                            size="small"
+                            status={completionRate === 100 ? 'success' : 'active'}
+                          />
                         </div>
-                        <Progress
-                          percent={project.completion_rate || 0}
-                          size="small"
-                          status={project.completion_rate === 100 ? 'success' : 'active'}
-                        />
-                      </div>
-                    }
-                  />
-                  <div>
-                    <Tag color="blue">字符: {project.total_characters || 0}</Tag>
-                    <Tag color="green">已确认: {project.confirmed_characters || 0}</Tag>
-                  </div>
-                </List.Item>
-              )}
+                      }
+                    />
+                    <div className="dashboard-project-tags">
+                      <Tag color="blue">字符: {totalChars}</Tag>
+                      <Tag color="green">已确认: {confirmedChars}</Tag>
+                    </div>
+                  </List.Item>
+                );
+              }}
             />
           </Card>
         </Col>
