@@ -156,7 +156,10 @@ const Dashboard: React.FC = () => {
                     description={
                       <div>
                         <div style={{ marginBottom: 8 }}>
-                          完成进度: {project.total_characters || 0} 个字符
+                          完成进度: {project.completion_rate || 0}%
+                          <span style={{ color: '#999', marginLeft: 8 }}>
+                            （已确认 {project.confirmed_characters || 0} / 共 {project.total_characters || 0} 个字符）
+                          </span>
                         </div>
                         <Progress
                           percent={project.completion_rate || 0}
