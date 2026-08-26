@@ -57,12 +57,27 @@ const RubbingEditor: React.FC = () => {
     fetchTags();
   }, [rubbingId]);
 
+  const selectedCharId = selectedCharacter?.id;
+
   useEffect(() => {
-    if (selectedCharacter) {
-      fetchReviews(selectedCharacter.id);
-      fetchVersions(selectedCharacter.id);
+    if (selectedCharId) {
+      fetchReviews(selectedCharId);
+      fetchVersions(selectedCharId);
     }
-  }, [selectedCharacter]);
+    setNewComment('');
+  }, [selectedCharId]);
+
+  // 筛选条件变化时，若当前选中字符被隐藏则取消选中
+  useEffect(() => {
+    if (!selectedCharacter) return;
+    const statusMatch = !filterStatus || selectedCharacter.status === filterStatus;
+    const tagMatch =
+      filterTagIds.length === 0 ||
+      filterTagIds.every((tagId) => selectedCharacter.tags?.some((t) => t.id === tagId));
+    if (!statusMatch || !tagMatch) {
+      setSelectedCharacter(null);
+    }
+  }, [filterStatus, filterTagIds, selectedCharacter]);
 
   const fetchRubbing = async () => {
     try {
@@ -73,13 +88,22 @@ const RubbingEditor: React.FC = () => {
     }
   };
 
-  const fetchCharacters = async () => {
+  const fetchCharacters = async (): Promise<Character[]> => {
     try {
       const response = await characterAPI.getAll(rubbingId);
       setCharacters(response.data);
+      return response.data;
     } catch (error) {
       message.error('获取字符列表失败');
+      return [];
     }
+  };
+
+  // 刷新字符列表并同步右侧详情面板中的选中字符
+  const refreshCharactersAndSync = async (charId: number) => {
+    const chars = await fetchCharacters();
+    const updated = chars.find((c) => c.id === charId);
+    setSelectedCharacter(updated || null);
   };
 
   const fetchTags = async () => {
@@ -166,7 +190,7 @@ const RubbingEditor: React.FC = () => {
         transcription,
       });
       message.success('释文已更新');
-      fetchCharacters();
+      refreshCharactersAndSync(selectedCharacter.id);
     } catch (error) {
       message.error('更新失败');
     }
@@ -180,7 +204,7 @@ const RubbingEditor: React.FC = () => {
         status: status as any,
       });
       message.success('状态已更新');
-      fetchCharacters();
+      refreshCharactersAndSync(selectedCharacter.id);
     } catch (error) {
       message.error('更新失败');
     }
@@ -204,7 +228,7 @@ const RubbingEditor: React.FC = () => {
     try {
       await characterAPI.addTag(selectedCharacter.id, tagId);
       message.success('标签已添加');
-      fetchCharacters();
+      refreshCharactersAndSync(selectedCharacter.id);
     } catch (error) {
       message.error('添加标签失败');
     }
@@ -215,7 +239,7 @@ const RubbingEditor: React.FC = () => {
     try {
       await characterAPI.removeTag(selectedCharacter.id, tagId);
       message.success('标签已移除');
-      fetchCharacters();
+      refreshCharactersAndSync(selectedCharacter.id);
     } catch (error) {
       message.error('移除标签失败');
     }
@@ -265,8 +289,8 @@ const RubbingEditor: React.FC = () => {
   ];
 
   return (
-    <div style={{ height: 'calc(100vh - 140px)', display: 'flex', gap: 16 }}>
-      <div style={{ flex: 1, overflow: 'auto' }}>
+    <div className="rubbing-editor-layout">
+      <div className="editor-main">
         <Card
           title={
             <div>
@@ -368,7 +392,7 @@ const RubbingEditor: React.FC = () => {
                       : 'rgba(255, 255, 255, 0.1)',
                   cursor: 'pointer',
                 }}
-                onClick={(e) => {
+                onMouseDown={(e) => {
                   e.stopPropagation();
                   setSelectedCharacter(char);
                 }}
@@ -409,7 +433,7 @@ const RubbingEditor: React.FC = () => {
         </Card>
       </div>
 
-      <div style={{ width: 400, overflow: 'auto' }}>
+      <div className="editor-sidebar">
         <Card title="字符详情" size="small">
           {selectedCharacter ? (
             <div>

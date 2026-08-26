@@ -64,3 +64,32 @@ body {
   background: rgba(255, 77, 79, 0.1);
   pointer-events: none;
 }
+
+/* 编辑器响应式布局 */
+.rubbing-editor-layout {
+  height: calc(100vh - 140px);
+  display: flex;
+  gap: 16px;
+}
+
+.editor-main {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+}
+
+.editor-sidebar {
+  width: 400px;
+  flex-shrink: 0;
+  overflow: auto;
+}
+
+@media (max-width: 768px) {
+  .rubbing-editor-layout {
+    flex-direction: column;
+    height: auto;
+  }
+  .editor-sidebar {
+    width: 100%;
+  }
+}

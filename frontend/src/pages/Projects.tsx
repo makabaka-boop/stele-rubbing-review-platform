@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Button,
   Table,
@@ -31,6 +31,8 @@ const Projects: React.FC = () => {
   const [isRubbingModalOpen, setIsRubbingModalOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [loading, setLoading] = useState(false);
+  const [coverErrors, setCoverErrors] = useState<Record<number, boolean>>({});
+  const rubbingRequestRef = useRef(0);
   const [form] = Form.useForm();
   const [rubbingForm] = Form.useForm();
   const navigate = useNavigate();
@@ -41,6 +43,7 @@ const Projects: React.FC = () => {
 
   useEffect(() => {
     if (selectedProject) {
+      setRubbings([]);
       fetchRubbings(selectedProject.id);
     }
   }, [selectedProject]);
@@ -58,11 +61,16 @@ const Projects: React.FC = () => {
   };
 
   const fetchRubbings = async (projectId: number) => {
+    const requestId = ++rubbingRequestRef.current;
     try {
       const response = await rubbingAPI.getAll(projectId);
-      setRubbings(response.data);
+      if (requestId === rubbingRequestRef.current) {
+        setRubbings(response.data);
+      }
     } catch (error) {
-      message.error('获取拓片列表失败');
+      if (requestId === rubbingRequestRef.current) {
+        message.error('获取拓片列表失败');
+      }
     }
   };
 
@@ -113,6 +121,24 @@ const Projects: React.FC = () => {
   const handleAddRubbing = () => {
     rubbingForm.resetFields();
     setIsRubbingModalOpen(true);
+  };
+
+  const validateImageUrl = async (_: unknown, value: string) => {
+    if (!value) return Promise.reject(new Error('请输入图片URL'));
+    try {
+      new URL(value);
+    } catch {
+      return Promise.reject(new Error('请输入有效的图片URL'));
+    }
+    const loadable = await new Promise<boolean>((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve(true);
+      img.onerror = () => resolve(false);
+      img.src = value;
+    });
+    return loadable
+      ? Promise.resolve()
+      : Promise.reject(new Error('图片无法加载，请检查URL是否有效'));
   };
 
   const handleSubmitRubbing = async (values: { name: string; image_url: string }) => {
@@ -197,6 +223,7 @@ const Projects: React.FC = () => {
         dataSource={projects}
         rowKey="id"
         loading={loading}
+        scroll={{ x: 'max-content' }}
         onRow={(record) => ({
           onClick: () => setSelectedProject(record),
           style: { cursor: 'pointer' },
@@ -233,9 +260,21 @@ const Projects: React.FC = () => {
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
+                        overflow: 'hidden',
                       }}
                     >
-                      <FileImageOutlined style={{ fontSize: 48, color: '#999' }} />
+                      {rubbing.image_url && !coverErrors[rubbing.id] ? (
+                        <img
+                          src={rubbing.image_url}
+                          alt={rubbing.name}
+                          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                          onError={() =>
+                            setCoverErrors((prev) => ({ ...prev, [rubbing.id]: true }))
+                          }
+                        />
+                      ) : (
+                        <FileImageOutlined style={{ fontSize: 48, color: '#999' }} />
+                      )}
                     </div>
                   }
                   onClick={() => navigate(`/rubbing/${rubbing.id}`)}
@@ -299,7 +338,8 @@ const Projects: React.FC = () => {
           <Form.Item
             name="image_url"
             label="图片URL"
-            rules={[{ required: true, message: '请输入图片URL' }]}
+            validateFirst
+            rules={[{ validator: validateImageUrl }]}
           >
             <Input placeholder="请输入拓片图片URL" />
           </Form.Item>
