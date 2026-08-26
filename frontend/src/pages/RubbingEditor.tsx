@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   Button,
   Card,
@@ -48,21 +48,51 @@ const RubbingEditor: React.FC = () => {
   const [currentBox, setCurrentBox] = useState({ x: 0, y: 0, width: 0, height: 0 });
   const [filterTagIds, setFilterTagIds] = useState<number[]>([]);
   const [filterStatus, setFilterStatus] = useState<string>('');
+  const [imageError, setImageError] = useState(false);
   const imageRef = useRef<HTMLImageElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const isDrawingRef = useRef(false);
 
   useEffect(() => {
     fetchRubbing();
     fetchCharacters();
     fetchTags();
+    setSelectedCharacter(null);
+    setReviews([]);
+    setVersions([]);
+    setNewComment('');
+    setImageError(false);
   }, [rubbingId]);
+
+  const filteredCharacters = useMemo(() => {
+    return characters.filter((char) => {
+      const statusMatch = !filterStatus || char.status === filterStatus;
+      const tagMatch =
+        filterTagIds.length === 0 ||
+        filterTagIds.every((tagId) => char.tags?.some((t) => t.id === tagId));
+      return statusMatch && tagMatch;
+    });
+  }, [characters, filterStatus, filterTagIds]);
 
   useEffect(() => {
     if (selectedCharacter) {
       fetchReviews(selectedCharacter.id);
       fetchVersions(selectedCharacter.id);
+      setNewComment('');
+    } else {
+      setReviews([]);
+      setVersions([]);
+      setNewComment('');
     }
-  }, [selectedCharacter]);
+  }, [selectedCharacter?.id]);
+
+  useEffect(() => {
+    if (!selectedCharacter) return;
+    const isVisible = filteredCharacters.some((c) => c.id === selectedCharacter.id);
+    if (!isVisible) {
+      setSelectedCharacter(null);
+    }
+  }, [filteredCharacters, selectedCharacter]);
 
   const fetchRubbing = async () => {
     try {
@@ -70,6 +100,21 @@ const RubbingEditor: React.FC = () => {
       setRubbing(response.data);
     } catch (error) {
       message.error('获取拓片信息失败');
+    }
+  };
+
+  const refreshCharacters = async () => {
+    try {
+      const response = await characterAPI.getAll(rubbingId);
+      const updatedCharacters = response.data;
+      setCharacters(updatedCharacters);
+      setSelectedCharacter((prev) => {
+        if (!prev) return prev;
+        const updated = updatedCharacters.find((c) => c.id === prev.id);
+        return updated || prev;
+      });
+    } catch (error) {
+      message.error('获取字符列表失败');
     }
   };
 
@@ -114,13 +159,14 @@ const RubbingEditor: React.FC = () => {
     const rect = containerRef.current.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
+    isDrawingRef.current = true;
     setIsDrawing(true);
     setStartPos({ x, y });
     setCurrentBox({ x, y, width: 0, height: 0 });
   };
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!isDrawing || !containerRef.current) return;
+    if (!isDrawingRef.current || !containerRef.current) return;
     const rect = containerRef.current.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
@@ -134,7 +180,8 @@ const RubbingEditor: React.FC = () => {
   };
 
   const handleMouseUp = async () => {
-    if (!isDrawing) return;
+    if (!isDrawingRef.current) return;
+    isDrawingRef.current = false;
     setIsDrawing(false);
 
     if (currentBox.width > 10 && currentBox.height > 10) {
@@ -149,13 +196,20 @@ const RubbingEditor: React.FC = () => {
           status: 'pending',
         });
         message.success('字符区域已添加');
-        fetchCharacters();
-        setSelectedCharacter(response.data);
+        const newChar = response.data;
+        setCharacters((prev) => [...prev, { ...newChar, tags: [] }]);
+        setSelectedCharacter({ ...newChar, tags: [] });
       } catch (error) {
         message.error('添加字符区域失败');
       }
     }
     setCurrentBox({ x: 0, y: 0, width: 0, height: 0 });
+  };
+
+  const handleCharacterMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    isDrawingRef.current = false;
+    setIsDrawing(false);
   };
 
   const handleUpdateTranscription = async (transcription: string) => {
@@ -166,7 +220,7 @@ const RubbingEditor: React.FC = () => {
         transcription,
       });
       message.success('释文已更新');
-      fetchCharacters();
+      refreshCharacters();
     } catch (error) {
       message.error('更新失败');
     }
@@ -174,15 +228,18 @@ const RubbingEditor: React.FC = () => {
 
   const handleUpdateStatus = async (status: string) => {
     if (!selectedCharacter) return;
+    const previousStatus = selectedCharacter.status;
+    setSelectedCharacter({ ...selectedCharacter, status: status as any });
     try {
       await characterAPI.update(selectedCharacter.id, {
         ...selectedCharacter,
         status: status as any,
       });
       message.success('状态已更新');
-      fetchCharacters();
+      refreshCharacters();
     } catch (error) {
       message.error('更新失败');
+      setSelectedCharacter({ ...selectedCharacter, status: previousStatus });
     }
   };
 
@@ -190,7 +247,7 @@ const RubbingEditor: React.FC = () => {
     try {
       await characterAPI.delete(charId);
       message.success('已删除');
-      fetchCharacters();
+      setCharacters((prev) => prev.filter((c) => c.id !== charId));
       if (selectedCharacter?.id === charId) {
         setSelectedCharacter(null);
       }
@@ -201,38 +258,51 @@ const RubbingEditor: React.FC = () => {
 
   const handleAddTag = async (tagId: number) => {
     if (!selectedCharacter) return;
+    const tagToAdd = tags.find((t) => t.id === tagId);
+    if (!tagToAdd) return;
+
+    const optimisticTags = [...(selectedCharacter.tags || []), tagToAdd];
+    setSelectedCharacter({ ...selectedCharacter, tags: optimisticTags });
+
     try {
       await characterAPI.addTag(selectedCharacter.id, tagId);
       message.success('标签已添加');
-      fetchCharacters();
+      refreshCharacters();
     } catch (error) {
       message.error('添加标签失败');
+      setSelectedCharacter({ ...selectedCharacter, tags: selectedCharacter.tags || [] });
     }
   };
 
   const handleRemoveTag = async (tagId: number) => {
     if (!selectedCharacter) return;
+    const optimisticTags = (selectedCharacter.tags || []).filter((t) => t.id !== tagId);
+    setSelectedCharacter({ ...selectedCharacter, tags: optimisticTags });
+
     try {
       await characterAPI.removeTag(selectedCharacter.id, tagId);
       message.success('标签已移除');
-      fetchCharacters();
+      refreshCharacters();
     } catch (error) {
       message.error('移除标签失败');
+      refreshCharacters();
     }
   };
 
   const handleAddReview = async () => {
     if (!selectedCharacter || !newComment.trim()) return;
+    const comment = newComment;
+    setNewComment('');
     try {
       await reviewAPI.create({
         character_id: selectedCharacter.id,
-        comment: newComment,
+        comment,
       });
       message.success('审校意见已添加');
-      setNewComment('');
       fetchReviews(selectedCharacter.id);
     } catch (error) {
       message.error('添加失败');
+      setNewComment(comment);
     }
   };
 
@@ -250,11 +320,11 @@ const RubbingEditor: React.FC = () => {
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'confirmed':
-        return 'green';
+        return '#52c41a';
       case 'doubtful':
-        return 'orange';
+        return '#faad14';
       default:
-        return 'blue';
+        return '#1890ff';
     }
   };
 
@@ -264,57 +334,58 @@ const RubbingEditor: React.FC = () => {
     { value: 'doubtful', label: '存疑' },
   ];
 
+  const imageUrl = rubbing?.image_url && !imageError
+    ? rubbing.image_url
+    : 'https://picsum.photos/800/1000';
+
   return (
-    <div style={{ height: 'calc(100vh - 140px)', display: 'flex', gap: 16 }}>
-      <div style={{ flex: 1, overflow: 'auto' }}>
+    <div className="rubbing-editor-layout">
+      <div className="rubbing-editor-main">
         <Card
           title={
-            <div>
+            <div className="rubbing-editor-title">
               <span>{rubbing?.name || '拓片编辑'}</span>
               <Tag style={{ marginLeft: 8 }}>点击并拖动鼠标框选字符区域</Tag>
             </div>
           }
           bodyStyle={{ padding: 16, textAlign: 'center' }}
           extra={
-            <Space style={{ marginLeft: 16 }}>
-              <FilterOutlined />
-              <Select
-                placeholder="按状态筛选"
-                style={{ width: 120 }}
-                value={filterStatus || undefined}
-                onChange={(value) => setFilterStatus(value || '')}
-                allowClear
-              >
-                {statusOptions.map((opt) => (
-                  <Option key={opt.value} value={opt.value}>
-                    {getStatusIcon(opt.value)} {opt.label}
-                  </Option>
-                ))}
-              </Select>
-              <Select
-                placeholder="按标签筛选"
-                style={{ width: 150 }}
-                value={filterTagIds.length > 0 ? filterTagIds : undefined}
-                onChange={(values) => setFilterTagIds(values || [])}
-                mode="multiple"
-                allowClear
-                maxTagCount={2}
-              >
-                {tags.map((tag) => (
-                  <Option key={tag.id} value={tag.id}>
-                    <Tag color={tag.color}>{tag.name}</Tag>
-                  </Option>
-                ))}
-              </Select>
-              <Text type="secondary" style={{ fontSize: 12 }}>
-                共 {characters.filter(char => {
-                  const statusMatch = !filterStatus || char.status === filterStatus;
-                  const tagMatch = filterTagIds.length === 0 || 
-                    filterTagIds.every(tagId => char.tags?.some(t => t.id === tagId));
-                  return statusMatch && tagMatch;
-                }).length} 个字符
-              </Text>
-            </Space>
+            <div className="rubbing-editor-filters">
+              <Space wrap>
+                <FilterOutlined />
+                <Select
+                  placeholder="按状态筛选"
+                  style={{ width: 120 }}
+                  value={filterStatus || undefined}
+                  onChange={(value) => setFilterStatus(value || '')}
+                  allowClear
+                >
+                  {statusOptions.map((opt) => (
+                    <Option key={opt.value} value={opt.value}>
+                      {getStatusIcon(opt.value)} {opt.label}
+                    </Option>
+                  ))}
+                </Select>
+                <Select
+                  placeholder="按标签筛选"
+                  style={{ width: 150 }}
+                  value={filterTagIds.length > 0 ? filterTagIds : undefined}
+                  onChange={(values) => setFilterTagIds(values || [])}
+                  mode="multiple"
+                  allowClear
+                  maxTagCount={2}
+                >
+                  {tags.map((tag) => (
+                    <Option key={tag.id} value={tag.id}>
+                      <Tag color={tag.color}>{tag.name}</Tag>
+                    </Option>
+                  ))}
+                </Select>
+                <Text type="secondary" style={{ fontSize: 12 }}>
+                  共 {filteredCharacters.length} 个字符
+                </Text>
+              </Space>
+            </div>
           }
         >
           <div
@@ -328,67 +399,58 @@ const RubbingEditor: React.FC = () => {
           >
             <img
               ref={imageRef}
-              src={rubbing?.image_url || 'https://picsum.photos/800/1000'}
+              src={imageUrl}
               alt="拓片"
               style={{ maxWidth: '100%', display: 'block' }}
               draggable={false}
+              onError={() => setImageError(true)}
             />
 
-            {characters
-              .filter((char) => {
-                const statusMatch = !filterStatus || char.status === filterStatus;
-                const tagMatch = filterTagIds.length === 0 || 
-                  filterTagIds.every((tagId) => char.tags?.some((t) => t.id === tagId));
-                return statusMatch && tagMatch;
-              })
-              .map((char) => (
-              <div
-                key={char.id}
-                className={`character-box status-${char.status} ${
-                  selectedCharacter?.id === char.id ? 'selected' : ''
-                }`}
-                style={{
-                  position: 'absolute',
-                  left: char.x,
-                  top: char.y,
-                  width: char.width,
-                  height: char.height,
-                  border: `2px solid ${
-                    selectedCharacter?.id === char.id
-                      ? '#1890ff'
-                      : char.status === 'confirmed'
-                      ? '#52c41a'
-                      : char.status === 'doubtful'
-                      ? '#faad14'
-                      : '#1890ff'
-                  }`,
-                  background:
-                    selectedCharacter?.id === char.id
-                      ? 'rgba(24, 144, 255, 0.2)'
-                      : 'rgba(255, 255, 255, 0.1)',
-                  cursor: 'pointer',
-                }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setSelectedCharacter(char);
-                }}
-              >
-                <span
+            {filteredCharacters.map((char) => {
+              const isSelected = selectedCharacter?.id === char.id;
+              const statusColor = getStatusColor(char.status);
+              return (
+                <div
+                  key={char.id}
+                  className={`character-box status-${char.status} ${
+                    isSelected ? 'selected' : ''
+                  }`}
                   style={{
                     position: 'absolute',
-                    top: -20,
-                    left: 0,
-                    background: 'white',
-                    padding: '0 4px',
-                    fontSize: 12,
-                    border: '1px solid #d9d9d9',
-                    borderRadius: 2,
+                    left: char.x,
+                    top: char.y,
+                    width: char.width,
+                    height: char.height,
+                    border: `2px solid ${statusColor}`,
+                    background: isSelected
+                      ? `${statusColor}33`
+                      : 'rgba(255, 255, 255, 0.1)',
+                    boxShadow: isSelected ? `0 0 0 2px ${statusColor}` : 'none',
+                    cursor: 'pointer',
+                  }}
+                  onMouseDown={handleCharacterMouseDown}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSelectedCharacter(char);
                   }}
                 >
-                  {char.transcription || '?'}
-                </span>
-              </div>
-            ))}
+                  <span
+                    style={{
+                      position: 'absolute',
+                      top: -20,
+                      left: 0,
+                      background: 'white',
+                      padding: '0 4px',
+                      fontSize: 12,
+                      border: '1px solid #d9d9d9',
+                      borderRadius: 2,
+                    }}
+                  >
+                    {char.transcription || '?'}
+                  </span>
+                </div>
+              );
+            })}
 
             {isDrawing && (
               <div
@@ -409,7 +471,7 @@ const RubbingEditor: React.FC = () => {
         </Card>
       </div>
 
-      <div style={{ width: 400, overflow: 'auto' }}>
+      <div className="rubbing-editor-sidebar">
         <Card title="字符详情" size="small">
           {selectedCharacter ? (
             <div>
@@ -455,7 +517,10 @@ const RubbingEditor: React.FC = () => {
                         key={tag.id}
                         color={tag.color}
                         closable
-                        onClose={() => handleRemoveTag(tag.id)}
+                        onClose={(e) => {
+                          e.preventDefault();
+                          handleRemoveTag(tag.id);
+                        }}
                         style={{ marginBottom: 4 }}
                       >
                         {tag.name}

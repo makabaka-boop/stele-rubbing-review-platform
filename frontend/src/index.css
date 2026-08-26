@@ -23,6 +23,7 @@ body {
   border: 1px solid #d9d9d9;
   border-radius: 4px;
   overflow: hidden;
+  max-width: 100%;
 }
 
 .character-box {
@@ -30,17 +31,15 @@ body {
   border: 2px solid #1890ff;
   background: rgba(24, 144, 255, 0.1);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: box-shadow 0.2s;
 }
 
 .character-box:hover {
   background: rgba(24, 144, 255, 0.2);
-  border-color: #40a9ff;
 }
 
 .character-box.selected {
-  border-color: #52c41a;
-  background: rgba(82, 196, 26, 0.2);
+  z-index: 10;
 }
 
 .character-box.status-confirmed {
@@ -63,4 +62,144 @@ body {
   border: 2px dashed #ff4d4f;
   background: rgba(255, 77, 79, 0.1);
   pointer-events: none;
+  z-index: 20;
+}
+
+.rubbing-editor-layout {
+  display: flex;
+  gap: 16px;
+  height: calc(100vh - 128px);
+  min-height: 0;
+}
+
+.rubbing-editor-main {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+}
+
+.rubbing-editor-sidebar {
+  width: 400px;
+  flex-shrink: 0;
+  overflow: auto;
+}
+
+.rubbing-editor-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.rubbing-editor-filters {
+  max-width: 100%;
+}
+
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.card-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rubbing-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.dashboard-project-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.app-sider {
+  position: relative !important;
+  z-index: 100;
+}
+
+.sider-toggle {
+  font-size: 18px;
+}
+
+@media (min-width: 992px) {
+  .sider-toggle {
+    display: none;
+  }
+}
+
+@media (max-width: 991px) {
+  .app-sider.ant-layout-sider {
+    position: fixed !important;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 1000;
+    height: 100vh;
+    box-shadow: 2px 0 8px rgba(0, 0, 0, 0.15);
+  }
+
+  .app-sider.ant-layout-sider-collapsed {
+    display: none;
+  }
+
+  .header-username {
+    display: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .rubbing-editor-layout {
+    flex-direction: column;
+    height: auto;
+    min-height: calc(100vh - 140px);
+  }
+
+  .rubbing-editor-sidebar {
+    width: 100%;
+    flex-shrink: 1;
+  }
+
+  .rubbing-editor-main {
+    overflow: visible;
+  }
+
+  .rubbing-editor-title .ant-tag {
+    display: none;
+  }
+
+  .page-header h2 {
+    font-size: 20px;
+  }
+
+  .dashboard-project-tags {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .ant-card-head-title {
+    font-size: 14px;
+    padding: 12px 0;
+  }
+
+  .ant-card-body {
+    padding: 12px !important;
+  }
+
+  .ant-list-item {
+    flex-direction: column;
+    align-items: flex-start !important;
+  }
 }
